@@ -1,0 +1,30 @@
+[
+    {
+        "id": 1,
+        "title": "Complete Python assignment",
+        "priority": "High",
+        "done": false,
+        "created_at": "2026-12-29"
+    },
+    {
+        "id": 2,
+        "title": "Read documentation",
+        "priority": "Low",
+        "done": false,
+        "created_at": "2026-12-29"
+    },
+    {
+        "id": 3,
+        "title": "Feed your cats",
+        "priority": "High",
+        "done": true,
+        "created_at": "2026-12-29"
+    },
+    {
+        "id": 4,
+        "title": "Buy some groceries",
+        "priority": "Medium",
+        "done": true,
+        "created_at": "2026-12-29"
+    }
+]
