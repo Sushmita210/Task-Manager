@@ -7,31 +7,71 @@ BACKUP_FILE = 'tasks_backup.json'
 
 priorities = ["High", "Medium", "Low"]
 
+
 def load_tasks():
     if not os.path.exists(TASKS_FILE):
         return []
 
     try:
-        with open(TASKS_FILE, "r") as file:
+        with open(TASKS_FILE, "r", encoding="utf-8") as file:
             tasks = json.load(file)
-            return tasks
 
-    except json.JSONDecodeError:
-        print("Warning: The tasks file is corrupted.")
+        if not isinstance(tasks, list):
+            raise ValueError("Invalid task data format.")
 
-        if os.path.exists(BACKUP_FILE):
-            os.remove(BACKUP_FILE)
+        required_fields = {"id", "title", "priority", "done", "created_at"}
 
-        os.rename(TASKS_FILE, BACKUP_FILE)
+        for task in tasks:
+            if not isinstance(task, dict):
+                raise ValueError("Invalid task record.")
 
-        print("A backup has been created.")
+            if not required_fields.issubset(task):
+                raise ValueError("Missing task fields.")
+
+            if (
+                not isinstance(task["id"], int)
+                or isinstance(task["id"], bool)
+                or task["id"] <= 0
+                or not isinstance(task["title"], str)
+                or not task["title"].strip()
+                or task["priority"] not in priorities
+                or not isinstance(task["done"], bool)
+                or not isinstance(task["created_at"], str)
+            ):
+                raise ValueError("Invalid task information.")
+                
+            datetime.strptime(task["created_at"], "%Y-%m-%d")
+
+        task_ids = [task["id"] for task in tasks]
+
+        if len(task_ids) != len(set(task_ids)):
+            raise ValueError("Duplicate task IDs found.")
+
+        return tasks
+
+    except (json.JSONDecodeError, ValueError, UnicodeDecodeError):
+        print("\nWarning: The tasks file is corrupted or invalid.")
+
+        try:
+            os.replace(TASKS_FILE, BACKUP_FILE)
+            print("Corrupted file backed up as tasks_backup.json.")
+
+        except OSError as error:
+            print(f"Backup could not be created: {error}")
+
         print("Starting with an empty task list.")
-
         return []
 
 def save_tasks(tasks):
-    with open(TASKS_FILE, "w") as file:
-        json.dump(tasks, file, indent=4)
+    try:
+        with open(TASKS_FILE, "w", encoding="utf-8") as file:
+            json.dump(tasks, file, indent=4)
+
+        return True
+
+    except OSError as error:
+        print(f"Error saving tasks: {error}")
+        return False
 
 def add_task(tasks):
     title = input("Enter task title: ").strip()
@@ -44,7 +84,7 @@ def add_task(tasks):
     for i, priority in enumerate(priorities, start=1):
         print(f"{i}. {priority}")
 
-    choice = input("Enter your choice (1-3): ")
+    choice = input("Enter your choice (1-3): ").strip()
 
     if choice not in ["1", "2", "3"]:
         print("Invalid priority choice.")
@@ -63,9 +103,12 @@ def add_task(tasks):
     }
 
     tasks.append(task)
-    save_tasks(tasks)
 
-    print(f"Task '{title}' added successfully!")
+    if save_tasks(tasks):
+        print(f"Task '{title}' added successfully!")
+    else:
+        tasks.pop()
+        print("Task could not be saved.")
 
 def list_tasks(tasks):
     if not tasks:
@@ -91,7 +134,7 @@ def list_tasks(tasks):
     print("\n================================")
 
 def mark_done(tasks):
-    task_id = input("Enter task ID to mark as done: ")
+    task_id = input("Enter task ID to mark as done: ").strip()
 
     if not task_id.isdigit():
         print("Invalid ID. Please enter a number.")
@@ -106,15 +149,18 @@ def mark_done(tasks):
                 return
 
             task["done"] = True
-            save_tasks(tasks)
 
-            print("Task marked as completed!")
+            if save_tasks(tasks):
+                print("Task marked as completed!")
+            else:
+                task["done"] = False
+                print("Task could not be saved.")
             return
 
     print("Task ID not found.")
 
 def delete_task(tasks):
-    task_id = input("Enter task ID to delete: ")
+    task_id = input("Enter task ID to delete: ").strip()
 
     if not task_id.isdigit():
         print("Invalid ID. Please enter a number.")
@@ -125,9 +171,12 @@ def delete_task(tasks):
     for task in tasks:
         if task["id"] == task_id:
             tasks.remove(task)
-            save_tasks(tasks)
 
-            print("Task deleted successfully!")
+            if save_tasks(tasks):
+                print("Task deleted successfully!")
+            else:
+                tasks.append(task)
+                print("Task could not be saved.")
             return
 
     print("Task ID not found.")
